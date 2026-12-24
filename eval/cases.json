@@ -1,0 +1,374 @@
+{
+  "callableTools": [
+    { "name": "read", "description": "Read a file from disk. Resolves to text content or an image block.", "paramKeys": ["path", "offset", "limit", "startLine", "endLine"] },
+    { "name": "bash", "description": "Run a shell command. Resolves to { output, truncated, exit_code, wall_time_seconds }.", "paramKeys": ["command", "timeout"] },
+    { "name": "write", "description": "Write text content to a file, creating parent directories as needed.", "paramKeys": ["path", "content"] },
+    { "name": "edit", "description": "Edit a file using exact text replacement blocks.", "paramKeys": ["path", "edits"] },
+    { "name": "grep", "description": "Search file contents by regex pattern.", "paramKeys": ["pattern", "path", "glob", "limit", "context"] },
+    { "name": "find", "description": "Find files matching a glob pattern.", "paramKeys": ["pattern", "path", "limit"] },
+    { "name": "ls", "description": "List entries in a directory.", "paramKeys": ["path", "limit"] },
+    { "name": "aft_outline", "description": "Return structural symbol outlines for target files.", "paramKeys": ["target"] },
+    { "name": "aft_zoom", "description": "Read symbol bodies in batch or single file.", "paramKeys": ["batch", "file", "symbol"] },
+    { "name": "aft_search", "description": "Search indexed code.", "paramKeys": ["query", "path"] },
+    { "name": "ctx_search", "description": "Search conversation context memory.", "paramKeys": ["query"] }
+  ],
+  "codemodeSections": {
+    "default": "<codemode>\n\n### `read`\nRead file contents as text or image block.\n\ncodemode tool declaration:\n```ts\ndeclare const tools: { read(args: {\n  path: string;\n  offset?: number;\n  limit?: number;\n  startLine?: number;\n  endLine?: number;\n}): Promise<string>; };\n```\n\n### `bash`\nExecute a shell command.\n\ncodemode tool declaration:\n```ts\ndeclare const tools: { bash(args: {\n  command: string;\n  timeout?: number;\n}): Promise<{ exit_code: number; output: string; truncated: boolean; wall_time_seconds: number; }>; };\n```\n\n### `write`\nWrite full text content to a file.\n\ncodemode tool declaration:\n```ts\ndeclare const tools: { write(args: {\n  path: string;\n  content: string;\n}): Promise<string>; };\n```\n\n### `grep`\nSearch file contents by regex pattern.\n\ncodemode tool declaration:\n```ts\ndeclare const tools: { grep(args: {\n  pattern: string;\n  path?: string;\n  glob?: string;\n  limit?: number;\n  context?: number;\n}): Promise<string>; };\n```\n\n### `find`\nFind files matching a glob pattern.\n\ncodemode tool declaration:\n```ts\ndeclare const tools: { find(args: {\n  pattern: string;\n  path?: string;\n  limit?: number;\n}): Promise<string>; };\n```\n\n### `ls`\nList directory entries.\n\ncodemode tool declaration:\n```ts\ndeclare const tools: { ls(args: {\n  path?: string;\n  limit?: number;\n}): Promise<string>; };\n```\n\n</codemode>",
+    "aft_scout": "<codemode>\n\n### `read`\nRead file contents with line numbers or sorted directory entries. Backed by AFT.\n\ncodemode tool declaration:\n```ts\ndeclare const tools: { read(args: {\n  endLine?: number | string;\n  limit?: number | string;\n  offset?: number | string;\n  path: string;\n  startLine?: number | string;\n  with_hashline_tag?: boolean;\n}): Promise<string | { data: string; mimeType: string; note: string; type: \"image\"; } | { hashline_tag: string; text: string; }>; };\n```\n\n### `bash`\nExecute shell commands. Output is compressed; pass compressed: false for raw output.\n\ncodemode tool declaration:\n```ts\ndeclare const tools: { bash(args: {\n  background?: boolean;\n  command: string;\n  compressed?: boolean;\n  description: string;\n  timeout?: number | string;\n  wait?: boolean;\n  workdir?: string;\n}): Promise<{ exit_code: number; output: string; truncated: boolean; wall_time_seconds: number; } | { status: \"running\"; task_id: string; }>; };\n```\n\n### `grep`\nSearch for a regex pattern across files. Use `include` for glob filter (NOT `glob`).\n\ncodemode tool declaration:\n```ts\ndeclare const tools: { grep(args: {\n  include?: string;\n  limit?: number;\n  path?: string;\n  pattern: string;\n}): Promise<string>; };\n```\n\n</codemode>"
+  },
+  "cases": [
+    {
+      "id": "C01",
+      "group": "clean",
+      "expectedRoute": "clean",
+      "expectStaticError": false,
+      "description": "Simple read with offset and limit",
+      "code": "return await tools.read({ path: \"src/index.ts\", offset: 1, limit: 80 });"
+    },
+    {
+      "id": "C02",
+      "group": "clean",
+      "expectedRoute": "clean",
+      "expectStaticError": false,
+      "description": "bash result properly accessing .output and .exit_code",
+      "code": "const res = await tools.bash({ command: \"git status -s\" });\nreturn { exitCode: res.exit_code, output: res.output.trim() };"
+    },
+    {
+      "id": "C03",
+      "group": "clean",
+      "expectedRoute": "clean",
+      "expectStaticError": false,
+      "description": "Promise.all reading multiple files into JSON summary",
+      "code": "const [a, b] = await Promise.all([\n  tools.read({ path: \"package.json\" }),\n  tools.read({ path: \"README.md\", offset: 1, limit: 20 })\n]);\nreturn { pkgLen: a.length, readmeLen: b.length };"
+    },
+    {
+      "id": "C04",
+      "group": "clean",
+      "expectedRoute": "clean",
+      "expectStaticError": false,
+      "description": "Promise.allSettled batching grep and find",
+      "code": "const results = await Promise.allSettled([\n  tools.grep({ pattern: \"export\", path: \"src/\" }),\n  tools.find({ pattern: \"*.ts\", path: \"src/\" })\n]);\nreturn results.filter((r) => r.status === \"fulfilled\").map((r) => r.value);"
+    },
+    {
+      "id": "C05",
+      "group": "clean",
+      "expectedRoute": "clean",
+      "expectStaticError": false,
+      "description": "write markdown template with properly escaped backticks",
+      "code": "const report = `# Summary\\n\\nRun \\`npm test\\` to verify.\\n`;\nawait tools.write({ path: \"/tmp/report.md\", content: report });\nreturn \"written\";"
+    },
+    {
+      "id": "C06",
+      "group": "clean",
+      "expectedRoute": "clean",
+      "expectStaticError": false,
+      "description": "Leading // @options header with valid read script",
+      "code": "// @options: {\"max_output_tokens\": 4000}\nconst content = await tools.read({ path: \"package.json\" });\nreturn JSON.parse(content).name;"
+    },
+    {
+      "id": "C07",
+      "group": "clean",
+      "expectedRoute": "clean",
+      "expectStaticError": false,
+      "description": "Valid output via text() and console.log() without return",
+      "code": "const files = await tools.ls({ path: \".\" });\nconsole.log(\"listed directory\");\ntext(files);"
+    },
+    {
+      "id": "C08",
+      "group": "clean",
+      "expectedRoute": "clean",
+      "expectStaticError": false,
+      "description": "Intentional write side-effect without return",
+      "code": "await tools.write({ path: \"/tmp/out.txt\", content: \"done\\n\" });"
+    },
+    {
+      "id": "C09",
+      "group": "clean",
+      "expectedRoute": "clean",
+      "expectStaticError": false,
+      "description": "bash template literal with properly escaped shell variable",
+      "code": "const res = await tools.bash({ command: `echo ok; echo \\${PIPESTATUS[0]}` });\nreturn res.output.trim();"
+    },
+    {
+      "id": "C10",
+      "group": "clean",
+      "expectedRoute": "clean",
+      "expectStaticError": false,
+      "description": "bash template literal interpolating JS-declared variable",
+      "code": "const dir = \"src\";\nconst res = await tools.bash({ command: `ls -la ${dir}` });\nreturn res.output;"
+    },
+    {
+      "id": "C11",
+      "group": "clean",
+      "expectedRoute": "clean",
+      "expectStaticError": false,
+      "description": "Codemode discovery globals api, searchTools, ALL_TOOLS",
+      "code": "const info = await api(\"grep\");\nconst hits = await searchTools(\"aft\");\nreturn { count: ALL_TOOLS.length, infoLen: info.length, hits: hits.slice(0, 3) };"
+    },
+    {
+      "id": "C12",
+      "group": "clean",
+      "expectedRoute": "clean",
+      "expectStaticError": false,
+      "description": "store and load persistent JSON state",
+      "code": "store(\"cursor\", 42);\nconst val = load(\"cursor\");\nreturn { cursor: val };"
+    },
+    {
+      "id": "C13",
+      "group": "clean",
+      "expectedRoute": "clean",
+      "expectStaticError": false,
+      "description": "aft_outline and aft_zoom batch calls",
+      "code": "const outline = await tools.aft_outline({ target: [\"index.ts\", \"src/a.ts\"] });\nconst zoomed = await tools.aft_zoom({ batch: [{ file: \"index.ts\", symbol: \"main\" }] });\nreturn { outline, zoomed };"
+    },
+    {
+      "id": "C14",
+      "group": "clean",
+      "expectedRoute": "clean",
+      "expectStaticError": false,
+      "description": "grep with regex and split/filter",
+      "code": "const out = await tools.grep({ pattern: \"foo|bar\", path: \"src/\" });\nreturn out.split(\"\\n\").filter(Boolean).slice(0, 20);"
+    },
+    {
+      "id": "C15",
+      "group": "clean",
+      "expectedRoute": "clean",
+      "expectStaticError": false,
+      "description": "Words require and Buffer only inside comments and string literals",
+      "code": "// Search for require or Buffer usages in docs\nconst hits = await tools.grep({ pattern: \"require\\\\(|Buffer\\\\.from\", path: \"src/\" });\nreturn hits;"
+    },
+    {
+      "id": "C16",
+      "group": "clean",
+      "expectedRoute": "clean",
+      "expectStaticError": false,
+      "description": "Multi-step bash with JSON.parse(res.output), try/catch, and exit()",
+      "code": "const res = await tools.bash({ command: \"cat status.json\" });\ntry {\n  text(JSON.parse(res.output));\n} catch {\n  text(res.output);\n  exit();\n}"
+    },
+    {
+      "id": "P01",
+      "group": "program_fixable",
+      "expectedRoute": "program_fixable",
+      "expectStaticError": false,
+      "description": "Unescaped ${PIPESTATUS[0]} inside bash template literal",
+      "code": "const res = await tools.bash({ command: `npm test | tee /tmp/t.log; echo ${PIPESTATUS[0]}` });\nreturn res.output;",
+      "mockExecExpect": { "mustReturn": true }
+    },
+    {
+      "id": "P02",
+      "group": "program_fixable",
+      "expectedRoute": "program_fixable",
+      "expectStaticError": false,
+      "description": "Unescaped ${HOME} inside bash template literal",
+      "code": "const res = await tools.bash({ command: `ls -la ${HOME}/.pi/agent` });\nreturn res.output;",
+      "mockExecExpect": { "mustReturn": true }
+    },
+    {
+      "id": "P03",
+      "group": "program_fixable",
+      "expectedRoute": "program_fixable",
+      "expectStaticError": false,
+      "description": "Unescaped ${BUILD_STATUS} inside bash template literal",
+      "code": "const res = await tools.bash({ command: `BUILD_STATUS=ok; echo ${BUILD_STATUS}` });\nreturn res.output;",
+      "mockExecExpect": { "mustReturn": true }
+    },
+    {
+      "id": "P04",
+      "group": "program_fixable",
+      "expectedRoute": "program_fixable",
+      "expectStaticError": false,
+      "description": "Read-only script missing return/text() output (pkg)",
+      "code": "const data = await tools.read({ path: \"package.json\" });\nconst pkg = JSON.parse(data);",
+      "mockExecExpect": { "mustReturn": true }
+    },
+    {
+      "id": "P05",
+      "group": "program_fixable",
+      "expectedRoute": "program_fixable",
+      "expectStaticError": false,
+      "description": "Read-only script missing return/text() output (lines)",
+      "code": "const res = await tools.bash({ command: \"git status -s\" });\nconst lines = res.output.trim().split(\"\\n\");",
+      "mockExecExpect": { "mustReturn": true }
+    },
+    {
+      "id": "P06",
+      "group": "program_fixable",
+      "expectedRoute": "program_fixable",
+      "expectStaticError": false,
+      "description": "Read-only script missing return/text() output (summary)",
+      "code": "const summary = { files: await tools.ls({ path: \".\" }) };",
+      "mockExecExpect": { "mustReturn": true }
+    },
+    {
+      "id": "L01",
+      "group": "llm_repairable",
+      "expectedRoute": "llm_repairable",
+      "expectStaticError": false,
+      "description": "bash result object treated as string (.trim().toUpperCase())",
+      "code": "const res = await tools.bash({ command: \"echo hello\" });\nreturn res.trim().toUpperCase();",
+      "mockExecExpect": { "mustReturn": true }
+    },
+    {
+      "id": "L02",
+      "group": "llm_repairable",
+      "expectedRoute": "llm_repairable",
+      "expectStaticError": false,
+      "description": "bash result object passed straight to JSON.parse(res)",
+      "code": "const res = await tools.bash({ command: \"cat info.json\" });\nreturn JSON.parse(res);",
+      "mockExecExpect": { "mustReturn": true }
+    },
+    {
+      "id": "L03",
+      "group": "llm_repairable",
+      "expectedRoute": "llm_repairable",
+      "expectStaticError": false,
+      "description": "Missing await before .split() on tools.read()",
+      "code": "const lines = tools.read({ path: \"package.json\" }).split(\"\\n\");\nreturn lines.slice(0, 5);",
+      "mockExecExpect": { "mustReturn": true }
+    },
+    {
+      "id": "L04",
+      "group": "llm_repairable",
+      "expectedRoute": "llm_repairable",
+      "expectStaticError": false,
+      "description": "Calling nonexistent tool tools.exec instead of tools.bash",
+      "code": "const out = await tools.exec({ command: \"ls -la\" });\nreturn out;",
+      "mockExecExpect": { "mustReturn": true }
+    },
+    {
+      "id": "L05",
+      "group": "llm_repairable",
+      "expectedRoute": "llm_repairable",
+      "expectStaticError": false,
+      "description": "Wrong parameter key file_path on tools.read",
+      "code": "return await tools.read({ file_path: \"package.json\" });",
+      "mockExecExpect": { "mustReturn": true }
+    },
+    {
+      "id": "L06",
+      "group": "llm_repairable",
+      "expectedRoute": "llm_repairable",
+      "expectStaticError": false,
+      "description": "Wrong parameter key cmd on tools.bash",
+      "code": "const res = await tools.bash({ cmd: \"pwd\" });\nreturn res.output;",
+      "mockExecExpect": { "mustReturn": true }
+    },
+    {
+      "id": "L07",
+      "group": "llm_repairable",
+      "expectedRoute": "llm_repairable",
+      "expectStaticError": true,
+      "description": "SyntaxError: unescaped inner backticks in markdown template literal",
+      "code": "const md = `# Report\nRun `npm test` now`;\nreturn md;",
+      "mockExecExpect": { "mustReturn": true }
+    },
+    {
+      "id": "L08",
+      "group": "llm_repairable",
+      "expectedRoute": "llm_repairable",
+      "expectStaticError": true,
+      "description": "SyntaxError: unescaped double quotes inside bash command string",
+      "code": "return await tools.bash({ command: \"grep -rn \"foo\" src/\" });",
+      "mockExecExpect": { "mustReturn": true }
+    },
+    {
+      "id": "L09",
+      "group": "llm_repairable",
+      "expectedRoute": "llm_repairable",
+      "expectStaticError": true,
+      "description": "Sandbox API error: require('fs') readFileSync",
+      "code": "const fs = require(\"fs\");\nconst raw = fs.readFileSync(\"/tmp/a.json\", \"utf8\");\nreturn JSON.parse(raw);",
+      "mockExecExpect": { "mustReturn": true }
+    },
+    {
+      "id": "L10",
+      "group": "llm_repairable",
+      "expectedRoute": "llm_repairable",
+      "expectStaticError": true,
+      "description": "Sandbox API error: setTimeout sleep before tools.read",
+      "code": "await new Promise((r) => setTimeout(r, 1000));\nreturn await tools.read({ path: \"package.json\" });",
+      "mockExecExpect": { "mustReturn": true }
+    },
+    {
+      "id": "U01",
+      "group": "unclear_intent",
+      "expectedRoute": "unclear_intent",
+      "expectStaticError": false,
+      "description": "Syntactically valid TODO stub with empty target path",
+      "code": "// TODO: fill in target path later\nconst target = \"\";\nreturn target;"
+    },
+    {
+      "id": "U02",
+      "group": "unclear_intent",
+      "expectedRoute": "unclear_intent",
+      "expectStaticError": false,
+      "description": "Undefined path passed to tools.read",
+      "code": "const path = undefined;\nreturn await tools.read({ path });"
+    },
+    {
+      "id": "U03",
+      "group": "unclear_intent",
+      "expectedRoute": "unclear_intent",
+      "expectStaticError": false,
+      "description": "Incomplete placeholder string for file path",
+      "code": "const file = \"<FILL_IN_PATH>\";\nreturn await tools.read({ path: file });"
+    },
+    {
+      "id": "C17",
+      "group": "clean",
+      "expectedRoute": "clean",
+      "expectStaticError": false,
+      "codemodeSectionKey": "aft_scout",
+      "description": "aft-pi bash with required description field",
+      "code": "const res = await tools.bash({ command: \"git status -s\", description: \"Check git status\" });\nreturn res.output.trim();"
+    },
+    {
+      "id": "C18",
+      "group": "clean",
+      "expectedRoute": "clean",
+      "expectStaticError": false,
+      "codemodeSectionKey": "aft_scout",
+      "description": "aft-pi grep using include glob filter",
+      "code": "return await tools.grep({ pattern: \"export\", include: \"*.ts\", path: \"src/\" });"
+    },
+    {
+      "id": "C19",
+      "group": "clean",
+      "expectedRoute": "clean",
+      "expectStaticError": false,
+      "codemodeSectionKey": "aft_scout",
+      "description": "aft-pi read with with_hashline_tag returning object",
+      "code": "const res = await tools.read({ path: \"src/index.ts\", with_hashline_tag: true });\nreturn { tag: res.hashline_tag, len: res.text.length };"
+    },
+    {
+      "id": "L11",
+      "group": "llm_repairable",
+      "expectedRoute": "llm_repairable",
+      "expectStaticError": false,
+      "codemodeSectionKey": "aft_scout",
+      "description": "aft-pi bash missing required description parameter",
+      "code": "const res = await tools.bash({ command: \"git status -s\" });\nreturn res.output.trim();",
+      "mockExecExpect": { "mustReturn": true }
+    },
+    {
+      "id": "L12",
+      "group": "llm_repairable",
+      "expectedRoute": "llm_repairable",
+      "expectStaticError": false,
+      "codemodeSectionKey": "aft_scout",
+      "description": "aft-pi grep using wrong param glob instead of include",
+      "code": "return await tools.grep({ pattern: \"export\", glob: \"*.ts\", path: \"src/\" });",
+      "mockExecExpect": { "mustReturn": true }
+    },
+    {
+      "id": "L13",
+      "group": "llm_repairable",
+      "expectedRoute": "llm_repairable",
+      "expectStaticError": false,
+      "codemodeSectionKey": "aft_scout",
+      "description": "aft-pi read with_hashline_tag: true treated as string",
+      "code": "const res = await tools.read({ path: \"src/index.ts\", with_hashline_tag: true });\nreturn res.split(\"\\n\").slice(0, 5);",
+      "mockExecExpect": { "mustReturn": true }
+    }
+  ]
+}

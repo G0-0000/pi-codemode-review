@@ -1,0 +1,55 @@
+{
+  "enabled": true,
+  "staticCheck": true,
+  "skipJudgeOnStaticError": true,
+  "contextMode": "referenced",
+  "judge": {
+    "enabled": true,
+    "transport": "auto",
+    "chain": [
+      { "provider": "typesafe", "model": "jev-latest" }
+    ],
+    "selfhostClientPath": "~/pi-subagent-jev/jev/client.ts",
+    "selfhostUpstreamsPath": "~/.pi/agent/jev-comp/upstreams.json",
+    "threshold": 0.65,
+    "timeoutMs": 8000,
+    "maxCodeChars": 24000
+  },
+  "repairers": [
+    {
+      "provider": "magpie",
+      "model": "cn-aliyuncs/deepseek-v4.1-flash-1214",
+      "reasoning": "low",
+      "timeoutMs": 20000,
+      "maxTokens": 8192
+    },
+    {
+      "provider": "magpie",
+      "model": "kimi-coding/k3.2-flash",
+      "reasoning": "low",
+      "timeoutMs": 25000,
+      "maxTokens": 8192
+    }
+  ],
+  "retryPolicy": {
+    "enabled": true,
+    "allowReadOnlyRetry": true,
+    "maxTotalLlmRepairs": 2,
+    "readOnlyTools": [
+      "read",
+      "grep",
+      "find",
+      "ls",
+      "aft_search",
+      "aft_outline",
+      "aft_zoom",
+      "ast_grep_search",
+      "aft_callgraph",
+      "ctx_search",
+      "ctx_expand",
+      "jev_ask"
+    ]
+  },
+  "appendNoticeToResult": true,
+  "auditLog": "~/.pi/agent/codemode-review/audit.jsonl"
+}
