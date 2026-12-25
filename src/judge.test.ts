@@ -325,6 +325,42 @@ test("judgeScript supports selfhost transport and auto fallback to builtin", asy
   assert.equal(autoFallback.triggered, true);
 });
 
+test("judgeScript builtin transport uses Pi chain and skips selfhostClassifyFn", async () => {
+  let selfhostCalls = 0;
+  let builtinCalls = 0;
+
+  const res = await judgeScript({
+    code: "return 1;",
+    callableTools: [],
+    config: { ...BASE_CONFIG, transport: "builtin" },
+    resolveClassifier: (_p, m) => ({ id: m }),
+    selfhostClassifyFn: async () => {
+      selfhostCalls += 1;
+      return {
+        stopReason: "stop",
+        answers: {
+          defect_route: { type: "choice", choice: "llm_repairable", confidence: 0.99 },
+        },
+      };
+    },
+    classifyFn: async () => {
+      builtinCalls += 1;
+      return {
+        stopReason: "stop",
+        answers: {
+          defect_route: { type: "choice", choice: "clean", confidence: 0.95 },
+        },
+      };
+    },
+  });
+
+  assert.equal(selfhostCalls, 0);
+  assert.equal(builtinCalls, 1);
+  assert.equal(res.modelUsed, "typesafe/jev-primary");
+  assert.equal(res.route, "clean");
+  assert.equal(res.triggered, false);
+});
+
 test("judgeScript formats callable_tools with '?' for optional params when schema required is known", async () => {
   let capturedState: Record<string, unknown> | undefined;
 

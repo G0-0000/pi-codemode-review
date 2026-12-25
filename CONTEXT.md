@@ -6,7 +6,7 @@
 - **静态直修 Pass（Static Passes）** — 5 个零依赖、确定性的脚本规范化直修：`strip-code-fence`（去外层 Markdown 代码块）、`normalize-options-line`（规范并置顶顶层 `// @options:`）、`unwrap-iife`（解包顶层 async IIFE）、`repair-multiline-string`（仅语法失败时转义多行裸换行）、`fix-tools-api`（将 `tools.api(` 修正为 `api(`）。
 - **静态诊断（Static Diagnosis）** — 不执行脚本的纯静态校验：`// @options:` 头校验、`vm.Script` 语法解析与词法作用域感知的 QuickJS 禁用 API 扫描（`require`/`import`/`Buffer`/`process`/`setTimeout`/`setInterval`/`__dirname`/`__filename`）。
 - **JEV 四分类路由（Judge Route）** — `clean`（放行）、`program_fixable`（走程序补丁）、`llm_repairable`（走 Tier-1 LLM 修复）、`unclear_intent`（意图不明，fail-open 原样放行）；置信度门槛由 `judge.threshold`（默认 `0.65`）控制。
-- **传输双路（Judge Transport）** — `judge.transport`：`"auto"`（默认，优先 `selfhost`，不可用时回退 `builtin`）、`"selfhost"`（复用 `pi-subagent-jev` 的 `client.ts` curl + `upstreams.json` failover）、`"builtin"`（经 Pi 内建 `ctx.modelRegistry.classify`）。
+- **传输双路（Judge Transport）** — `judge.transport`：`"auto"`（默认，优先 `selfhost`，不可用或失败时回退 `builtin`）、`"builtin"`（直接经 Pi 内建 `ctx.modelRegistry.classify` 按 `judge.chain` 顺序求值；凭据与端点由 Pi 原生代管，不读取/加载 `selfhost` 路径）、`"selfhost"`（仅复用 `pi-subagent-jev` 的 `client.ts` curl + `upstreams.json` failover，不回退 `builtin`）。`judge.chain` 为 `{ provider, model }` 有序数组（默认 `[{ provider: "typesafe", model: "jev-latest" }]`），用于 `"builtin"` 直连与 `"auto"` 回退顺序。
 - **程序直修补丁（Program Patcher）** — 命中 `program_fixable` 时的确定性补丁：`escape-undeclared-template-var`（转义模板字面量中未声明的 `${UPPER_SNAKE}`）与 `add-missing-output`（补全尾部 `return <var>;`），补丁后须经静态复验无新错才采纳。
 - **分级修复模型（Tier-1 / Tier-2 Repairers）** — `repairers[0]` 为 Tier-1（执行前静态错或 `llm_repairable` 触发）；`repairers[1]` 为 Tier-2（Run #1 失败且通过重试守卫后触发，携带运行时错误、调用记录、`partialOutput` 与 `agentIntent`）。
 - **上下文裁剪模式（`contextMode`）** — `"referenced"`（默认，仅截取脚本实际引用到的工具声明注入修复提示）与 `"full"`（注入完整 `<codemode>` 提示段）。

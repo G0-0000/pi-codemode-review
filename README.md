@@ -44,7 +44,33 @@ Resolution order:
 2. `$PI_CODEMODE_REVIEW_DIR/config.json`
 3. `~/.pi/agent/codemode-review/config.json`
 
-See [examples/config.sample.json](./examples/config.sample.json) for the full default template. Config loading is mtime-cached, expands `~/` in `auditLog`, validates fields defensively, and fails open to defaults on missing or invalid JSON.
+See [examples/config.sample.json](./examples/config.sample.json) for the full default template. Config loading is mtime-cached, expands `~/` in `auditLog`, `selfhostClientPath`, and `selfhostUpstreamsPath`, validates fields defensively, and fails open to defaults on missing or invalid JSON.
+
+### `judge`
+
+- `enabled` (boolean, default `true`): enable or disable the JEV judge sidecar.
+- `transport` (`"auto" | "builtin" | "selfhost"`, default `"auto"`):
+  - `"auto"`: tries the `selfhost` curl failover chain (`pi-subagent-jev` `client.ts` + `upstreams.json`) first, falling back to Pi's native `builtin` classifier (`judge.chain`) when `selfhost` is unavailable or fails.
+  - `"builtin"`: uses Pi's native classifier channel (`ctx.modelRegistry.classify`) directly following `judge.chain`; credentials and endpoints are managed by Pi (`auth.json` / `models.json` / env), and `selfhostClientPath` / `selfhostUpstreamsPath` are ignored.
+  - `"selfhost"`: uses only the `selfhost` curl failover chain, with no fallback to `builtin`.
+- `chain` (array of `{ provider, model }`, default `[{ "provider": "typesafe", "model": "jev-latest" }]`): ordered list of Pi native classifier models tried sequentially under `"builtin"` and as fallback under `"auto"`.
+- `selfhostClientPath` / `selfhostUpstreamsPath` (strings, `~/`-expanded): paths to `pi-subagent-jev`'s `jev/client.ts` and `upstreams.json` (used by `"auto"` and `"selfhost"`, ignored by `"builtin"`).
+- `threshold` (number `0–1`, default `0.65`): minimum confidence required for a non-`clean` route to trigger intervention.
+- `timeoutMs` (positive integer, default `8000`): per-attempt timeout in milliseconds.
+- `maxCodeChars` (positive integer, default `24000`): maximum script length sent to the judge.
+
+To switch between Pi's native JEV channel and `"auto"` in `~/.pi/agent/codemode-review/config.json`, change `judge.transport` (changes hot-reload via `mtime` caching on the next `codemode` call):
+
+```json
+{
+  "judge": {
+    "transport": "builtin",
+    "chain": [
+      { "provider": "typesafe", "model": "jev-latest" }
+    ]
+  }
+}
+```
 
 ### `retryPolicy`
 

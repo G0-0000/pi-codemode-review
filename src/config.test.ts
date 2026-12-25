@@ -219,3 +219,39 @@ test("loadConfig trims retryPolicy.readOnlyTools and falls back on invalid retry
     assert.equal(loadConfig(cfgOverCap).retryPolicy.maxTotalLlmRepairs, 2);
   });
 });
+
+test("loadConfig parses judge.transport builtin and falls back to auto on invalid value", () => {
+  withTempDir((dir) => {
+    const builtinPath = join(dir, "builtin.json");
+    writeFileSync(
+      builtinPath,
+      JSON.stringify({
+        judge: {
+          transport: "builtin",
+          chain: [{ provider: "typesafe", model: "jev-1.16.0" }],
+        },
+      }),
+      "utf8",
+    );
+
+    const loadedBuiltin = loadConfig(builtinPath);
+    assert.equal(loadedBuiltin.judge.transport, "builtin");
+    assert.deepEqual(loadedBuiltin.judge.chain, [
+      { provider: "typesafe", model: "jev-1.16.0" },
+    ]);
+
+    const invalidPath = join(dir, "invalid-transport.json");
+    writeFileSync(
+      invalidPath,
+      JSON.stringify({
+        judge: {
+          transport: "invalid",
+        },
+      }),
+      "utf8",
+    );
+
+    const loadedInvalid = loadConfig(invalidPath);
+    assert.equal(loadedInvalid.judge.transport, "auto");
+  });
+});
